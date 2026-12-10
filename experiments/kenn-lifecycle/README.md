@@ -96,27 +96,51 @@ The test checks the pinned release behavior to preserve evidence while a fix is 
 
 ## Check Ghosthub on macOS
 
-The [native app comparison](results/ghosthub-0.15.0-inventory.json) used the checksum-verified [Ghosthub 0.15.0 release](https://github.com/kenn-io/ghosthub/releases/tag/v0.15.0) on Apple Silicon.
-Each test copy used a distinct bundle ID, ad hoc signing, and separate Ghosthub and kwt state.
-The release-helper variant retained the original bundled binary byte for byte.
-The patched variant rebuilt that same revision with only the kwt registration patch applied.
+The [recorded native app comparison](results/ghosthub-0.15.0-inventory.json) covers Ghosthub 0.15.0 on Apple Silicon.
+The [probe](ghosthub_probe.py) prepares both variants from the repository root.
+It requires Pixi, Go with toolchain downloads enabled, the Xcode Command Line Tools, and 7-Zip with nested APFS support (`7zz` 26.06 was tested).
+A desktop session is needed for the manual sidebar checks.
 
-1. From the repository root, run `pixi run --locked python experiments/kenn-lifecycle/reproduce.py --fixture-only`.
-   It prints the local primary and linked checkout paths.
-   Create a second, ordinary Git repository with a linked worktree for the control.
-2. Give each disposable test copy its own Ghosthub configuration and state directories.
-   Set `GHOSTHUB_CONFIG_HOME`, `GHOSTHUB_STATE_HOME`, and `KWT_HOME` explicitly.
-   Use the same directory for Ghosthub state and kwt home so CLI registration and app inventory use the same projects.
-3. Register the two synthetic primary checkouts in each test copy using its bundled `kwt projects add` command.
-   Start the isolated app and expand both projects.
-   With the release helper, the annex project showed an inventory warning and its linked checkout stayed absent after retry.
-   The ordinary worktree stayed visible.
-4. Repeat using the helper rebuilt from the pinned source with the registration patch.
-   The annex row and its **Remove Worktree** action appeared, and the annex inventory warning cleared.
+~~~sh
+pixi run --locked python experiments/kenn-lifecycle/ghosthub_probe.py prepare
+~~~
 
-The release helper also refused a direct removal attempt before reaching Git.
-The linked checkout and annexed payload remained intact.
-Both test copies reported a separate login-shell warning while locating tmux, so this comparison makes no claim about terminal attachment or GUI disk removal.
+Preparation verifies the release image, its original code signature, and the checksum and revision of its bundled kwt.
+It extracts the bundle without mounting the disk image.
+It runs the [pinned kwt comparison](#compare-kwt-source), builds the helper with the registration patch, and creates two disposable app copies.
+Both copies have unique bundle IDs, separate config and state, and ad hoc signatures.
+The release variant retains the shipped helper byte for byte.
+The patched variant changes only that helper's registration logic.
+
+The harness generates a private DataLad annex fixture and a plain Git control.
+It registers them with each copy's isolated kwt.
+It requires the release helper to fail inventory and refuse removal, requires the patched helper to list the annex checkout, and checks that the annex payload still has its original hash.
+Each run writes a local manifest, tool logs, and test bundles beneath its printed `results/local/gh-*` directory.
+An agent can review the generated `probe.json`, each case's `inventory.json` and `inventory.log`, and the release `remove.log` without access to the original workstation or annexes.
+
+Set `run` to the exact directory printed by preparation.
+It is a path inside this checkout.
+
+~~~sh
+pixi run --locked python experiments/kenn-lifecycle/ghosthub_probe.py launch "$run" release
+pixi run --locked python experiments/kenn-lifecycle/ghosthub_probe.py launch "$run" patched
+~~~
+
+Run the two launches in order, quitting each test copy after inspecting it.
+To reproduce the observation:
+
+1. In the **Ghosthub Annex Release** copy, expand **Projects**, the annex project **main**, and the **plain-main** control.
+   The sidebar should show the registered annex project without **linked**, while the plain project still shows **plain-linked**.
+2. Open **Workspace Inventory Issue** and choose **Retry**.
+   The annex row should remain absent.
+3. In **Ghosthub Annex Patched**, expand the same projects.
+   **linked** and its **Remove Worktree** action should appear, and the annex inventory warning should clear.
+
+The launcher uses a disposable home, explicit Ghosthub and kwt directories, separate app defaults, and a reduced environment with no inherited SSH agent or tmux session.
+This is an inventory check.
+Expand project disclosures without starting or attaching sessions.
+Both recorded copies showed a separate login-shell warning while locating tmux.
+The experiment leaves terminal attachment and GUI disk removal open.
 
 ## Upstream candidates
 
