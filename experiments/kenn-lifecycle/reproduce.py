@@ -21,7 +21,10 @@ def invoke(argv, env, *, expect=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path, help="Parent for a new fixture and report")
+    parser.add_argument("--output", default=Path("results/local"), type=Path,
+                        help="Parent for a new fixture and report")
+    parser.add_argument("--fixture-only", action="store_true",
+                        help="Print a JSON object identifying the new annex fixture")
     parser.add_argument("--git", default="git", help="Git executable used for lifecycle commands")
     parser.add_argument("--patched", action="store_true", help="Expect successful move and clean removal")
     args = parser.parse_args()
@@ -74,6 +77,11 @@ def main():
             raise RuntimeError(f"Annex symlink or payload verification failed at {path}")
 
     verify_checkout(linked)
+    if git(primary, "remote").stdout.strip() or git(primary, "config", "--local", "--get", "annex.private").stdout.strip() != "true":
+        raise RuntimeError("Fixture must be private with no remotes")
+    if args.fixture_only:
+        print(json.dumps({"root": str(root), "primary": str(primary), "linked": str(linked)}))
+        return
     head = git(linked, "rev-parse", "HEAD").stdout.strip()
     observations = {}
     if args.patched:
@@ -100,8 +108,6 @@ def main():
 
     if (primary / "payload.bin").read_bytes() != payload or git(primary, "rev-parse", "refs/heads/linked").stdout.strip() != head:
         raise RuntimeError("Shared payload or linked branch changed")
-    if git(primary, "remote").stdout.strip() or git(primary, "config", "--local", "--get", "annex.private").stdout.strip() != "true":
-        raise RuntimeError("Fixture must be private with no remotes")
     superproject = root / "superproject"
     child = superproject / "child"
     submodule_worktree = root / "submodule-worktree"

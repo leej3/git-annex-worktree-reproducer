@@ -23,6 +23,8 @@ cd "$build/src"
 if [ "$mode" = patched ]; then
     git apply "$script_dir/patches/git-worktree-symlink.prototype.patch"
     git apply "$script_dir/patches/git-worktree-symlink.regression-tests.patch"
+    git apply "$script_dir/patches/git-worktree-protect-ignored.prototype.patch"
+    git apply "$script_dir/patches/git-worktree-protect-ignored.regression-test.patch"
 fi
 if ! make -j "${JOBS:-4}" all NO_RUST=YesPlease NO_GETTEXT=YesPlease > "$build/build.log" 2>&1; then
     tail -30 "$build/build.log" >&2
