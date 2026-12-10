@@ -1,78 +1,26 @@
-# git-annex linked-worktree submodule reproducer
+# DataLad and git-annex compatibility with Kenn
 
-This repository investigates a confirmed git-annex repository-discovery bug and contains a proposed fix.
-It preserves the reproducer, source-level explanation, source snapshot, patch, build environment, executable controls, and comparison results.
-The work follows the STAMPED principles in version 0.2.0.
+This repository investigates how DataLad datasets backed by git-annex can use the same worktree and session workflows as ordinary Git projects in kwt, Forge, and Ghosthub.
+The goal is to preserve annex content, let Git safely manage linked checkouts, and keep live sessions associated with their worktree when its path changes.
 
-A separate [Kenn lifecycle experiment](experiments/kenn-lifecycle/README.md) uses DataLad and Pixi to reproduce linked annex worktree move and removal failures, compare Git builds, and document the Forge and Ghosthub integration.
+## What we know
 
-## The failure
+| Layer | What happens | Fix or boundary |
+| --- | --- | --- |
+| git-annex submodule discovery | The original report showed that git-annex could resolve the wrong directory inside a submodule in a linked worktree. | **Fixed upstream in git-annex 10.20261113.** The [original experiment](docs/submodule-experiment.md) preserves the reproducer and compiled comparison. |
+| kwt project inventory | The tested version rejects the directory symlink git-annex uses for a linked checkout's .git entry. | The tested [kwt patch](experiments/kenn-lifecycle/patches/kwt-v0.11.0-directory-symlink.prototype.patch) accepts the link only when it matches the worktree's registered admin directory and backlink. |
+| Ghosthub sidebar | Ghosthub 0.15.0 shows the registered annex project but omits the linked checkout. The ordinary project remains usable for inventory. | The [native app comparison](experiments/kenn-lifecycle/README.md#check-ghosthub-on-macos) restored the worktree row and its actions by changing only the helper's registration logic. |
+| Git worktree move and removal | Git recognizes the checkout but refuses to move or remove it with the directory symlink in place. | The tested [Git prototype](experiments/kenn-lifecycle/patches/git-worktree-symlink.prototype.patch) validates the link and preserves it on move. A [separate patch](experiments/kenn-lifecycle/patches/git-worktree-protect-ignored.prototype.patch) protects ignored files during removal. Recovery after an interrupted move remains open. |
+| Forge session association | After a move, Forge keeps the old path and rejects runtime access there. Registering the new path creates an empty record. Removing the old record stops its still-running pane. | A path update must verify the checkout's identity and preserve its original worktree ID. The [browser test](experiments/kenn-lifecycle/forge-move.spec.mjs) records the behavior against the pinned release. |
+| Populated submodules | Git refuses to move or remove a worktree containing an initialized submodule. | Both Git variants preserved this safeguard in the DataLad subdataset control. |
 
-A submodule in a linked Git worktree stores its metadata under `main/.git/worktrees/linked/modules/sub`.
-After `git annex init` converts `.git` into a symlink, git-annex simplifies the relative `core.worktree` path against that symlink's lexical location instead of its physical target.
-Ordinary Git finds the correct worktree; `git annex info` tries `/../linked/sub` and fails.
+## Choose an experiment
 
-See [the source trace](docs/source-trace.md), [the patch](patches/resolve-physical-gitdir.patch), and [the STAMPED evidence map](docs/stamped.md).
+- [Kenn worktree and session lifecycle](experiments/kenn-lifecycle/README.md) covers synthetic DataLad fixtures, the pinned Git and kwt comparisons, the Forge browser test, and the Ghosthub observations.
+  Follow its commands from the repository root.
+  Generated fixtures, builds, logs, and browser reports go under ignored `results/local/`.
+- [Original git-annex submodule discovery](docs/submodule-experiment.md) covers the historical failure, its source trace, and the Docker-based compiled comparison.
+  Its build inputs, checked-in observations, and [STAMPED evidence map](docs/stamped.md) remain available.
 
-## Compiled result
-
-The [completed comparison](results/compiled-comparison.json) was produced by [CI run 38163958614](https://github.com/leej3/git-annex-worktree-reproducer/actions/runs/38163958614).
-Both variants compiled from upstream commit `28ea958bf14a0ce0413b1ae8ac5c30b50e0c038e`, using GHC 9.10.3, Cabal 3.12.1.0, and Git 2.55.0.
-The baseline reproduced `/../linked/sub: changeWorkingDirectory: does not exist`; the patched binary passed the original reproducer.
-All 17 regression observations matched their expected outcomes, including successful annex content operations in the patched linked-worktree submodule.
-Four upstream path properties passed with 1,000 QuickCheck cases each; the same upstream command also passed six required initialization/add checks across locked, unlocked, and adjusted repository modes.
-The full upstream suite was not run.
-
-See the [build attempt history](docs/build-attempts.md) for setup and harness failures preceding this completed result.
-
-## Compile and repeat the comparison
-
-Requirements: Python 3.9 or newer, a running Docker engine, network access to the pinned Debian image and package snapshot, and several GB of free container disk.
-The experiment selects `linux/amd64`; ARM hosts require amd64 emulation.
-
-```sh
-python3 scripts/run-experiment.py
-```
-
-This builds the exact upstream source, preserves an unchanged binary, applies only the patch, and rebuilds a second binary with the same compiler and flags.
-The upstream `Setup` build path uses only the libraries installed from Debian; no Hackage index or additional Cabal package downloads are required.
-It then checks the original reproducer, regression fixtures, annex file-content operations, and selected upstream path properties.
-Each fixture runs in a throwaway container.
-Unexpected failures stop the procedure; results are written only after all required checks finish.
-
-The unchanged binary must reproduce the discovery failure; the patched binary must succeed.
-Regression fixtures cover ordinary repositories, primary submodules, linked-worktree submodules, explicit physical Git directories, restored gitdir files, and separate Git directories with relative and absolute worktree settings.
-Content checks exercise `annex add`, locked-file reading, and `annex fsck`.
-
-To reuse an existing build, use `--skip-build`.
-Embedded source, patch, and procedure hashes are checked before it is accepted.
-Use `--output PATH` to retain another comparison without replacing the checked-in observation.
-
-## Earlier observations
-
-`reproduce.sh` reports exit 0 for no reproduction, 1 for the confirmed target bug, and 125 for setup or verification failure.
-`trace-paths.sh` isolates the symlink mechanism using the upstream standalone binary.
-`containerfile.txt` preserves the earlier exploratory image definition, including the commented-out Debian 13 snapshot and the moving upstream download.
-It is not the pinned source-build experiment; `Containerfile.build` is authoritative for that comparison.
-
-```sh
-docker build --platform linux/amd64 -f containerfile.txt -t annex-exploratory .
-docker run --rm --platform linux/amd64 annex-exploratory
-# Exit 1 is the expected confirmed-bug outcome.
-docker run --rm -i --platform linux/amd64 annex-exploratory sh -s < trace-paths.sh
-```
-
-The bug was observed in Debian git-annex 10.20250416 and upstream standalone `10.20261006-g28ea958bf14a0ce0413b1ae8ac5c30b50e0c038e`.
-The standalone run also emitted GHC ticker warnings under amd64 emulation, while its discovery controls completed as expected.
-
-## Provenance and licensing
-
-[sources/manifest.json](sources/manifest.json) pins upstream commit `28ea958bf14a0ce0413b1ae8ac5c30b50e0c038e`, the vendored source archive and patch SHA-256 values, the Debian image digest, and the package snapshot.
-Build flags are in `Containerfile.build`.
-Machine-readable comparison results record actual package versions, binary hashes, image identity, and procedure hashes.
-
-New code and the proposed patch are AGPL-3.0-or-later.
-Vendored upstream materials retain their original licenses and notices; see `sources/COPYRIGHT` and the archive's license files.
-STAMPED reference materials are CC-BY-4.0 and retain attribution to the STAMPED principles project through the pinned reference lock.
-The source excerpts in `evidence/source` are unchanged upstream files, not patched files.
-No upstream acceptance or human review of the proposed fix is claimed.
+The [patches and regression tests](experiments/kenn-lifecycle/README.md#upstream-candidates) are organized by the component that owns the behavior, so each can be reviewed independently.
+The [project STAMPED skill](.agents/skills/stamped/SKILL.md) documents how to capture reproducible evidence.

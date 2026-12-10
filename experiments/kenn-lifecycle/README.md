@@ -67,9 +67,9 @@ The two builds share the source's pinned Go dependencies.
 | Forge 0.11.0 at 0af191d6 | The API unregistered an annex worktree without deleting it. Disk removal returned HTTP 500 because the registration probe treated the symlink as a foreign Git directory. | The rebuilt API used patched kwt and patched Git. It refused a dirty checkout and removed a clean one. After a move, it retained the old path. Registering the new path created a second ID. |
 | Ghosthub 0.12.0 helper at b124e172 | Inventory and removal rejected the worktree as belonging to a different repository. | The rebuilt helper used the existing registration fix and patched Git. It listed the worktree, refused a dirty checkout, and removed a clean one. |
 
-The removal observations came from a loopback Forge instance and the Ghosthub helper CLI.
+The earlier removal observations came from a loopback Forge instance and the Ghosthub helper CLI.
 The Playwright case below covers the original Forge release with a live disposable tmux session.
-Concurrent writers, cross-volume moves, and the Ghosthub GUI remain untested.
+The native Ghosthub comparison covers sidebar inventory and action availability.
 
 ## Run the Forge browser check
 
@@ -93,6 +93,30 @@ The same tmux pane and process survived the move.
 Re-registering the new path created a second ID with no sessions, and unregistering the stale record stopped the original pane.
 The moved annexed payload kept its hash.
 The test checks the pinned release behavior to preserve evidence while a fix is developed.
+
+## Check Ghosthub on macOS
+
+The [native app comparison](results/ghosthub-0.15.0-inventory.json) used the checksum-verified [Ghosthub 0.15.0 release](https://github.com/kenn-io/ghosthub/releases/tag/v0.15.0) on Apple Silicon.
+Each test copy used a distinct bundle ID, ad hoc signing, and separate Ghosthub and kwt state.
+The release-helper variant retained the original bundled binary byte for byte.
+The patched variant rebuilt that same revision with only the kwt registration patch applied.
+
+1. From the repository root, run `pixi run --locked python experiments/kenn-lifecycle/reproduce.py --fixture-only`.
+   It prints the local primary and linked checkout paths.
+   Create a second, ordinary Git repository with a linked worktree for the control.
+2. Give each disposable test copy its own Ghosthub configuration and state directories.
+   Set `GHOSTHUB_CONFIG_HOME`, `GHOSTHUB_STATE_HOME`, and `KWT_HOME` explicitly.
+   Use the same directory for Ghosthub state and kwt home so CLI registration and app inventory use the same projects.
+3. Register the two synthetic primary checkouts in each test copy using its bundled `kwt projects add` command.
+   Start the isolated app and expand both projects.
+   With the release helper, the annex project showed an inventory warning and its linked checkout stayed absent after retry.
+   The ordinary worktree stayed visible.
+4. Repeat using the helper rebuilt from the pinned source with the registration patch.
+   The annex row and its **Remove Worktree** action appeared, and the annex inventory warning cleared.
+
+The release helper also refused a direct removal attempt before reaching Git.
+The linked checkout and annexed payload remained intact.
+Both test copies reported a separate login-shell warning while locating tmux, so this comparison makes no claim about terminal attachment or GUI disk removal.
 
 ## Upstream candidates
 
@@ -124,4 +148,4 @@ Git and kwt patch context retains upstream licensing.
 This project uses the [STAMPED draft](https://github.com/leej3/stamped-agent-skills/blob/a723c24585799e121c3f5ba046b1f50901492719/stamped-skill-draft.md) as the project skill at `.agents/skills/stamped/SKILL.md`.
 The project copy omits the draft preamble, starts with YAML front matter, and uses this repository's Markdown formatting.
 The evidence covers the selected macOS stack.
-Linux and Windows runs and automated Ghosthub GUI coverage remain open.
+Linux and Windows runs, automated Ghosthub GUI coverage, and Ghosthub terminal attachment remain open.
