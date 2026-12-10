@@ -3,3 +3,6 @@
 /results/local/
 *.pyc
 __pycache__/
+
+# Kenn worktree lifecycle experiment
+/experiments/kenn-lifecycle/.pixi/

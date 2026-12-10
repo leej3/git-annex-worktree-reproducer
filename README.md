@@ -4,6 +4,8 @@ This repository investigates a confirmed git-annex repository-discovery bug and 
 It preserves the reproducer, source-level explanation, source snapshot, patch, build environment, executable controls, and comparison results.
 The work follows the STAMPED principles in version 0.2.0.
 
+A separate [Kenn lifecycle experiment](experiments/kenn-lifecycle/README.md) uses DataLad and Pixi to reproduce linked annex worktree move and removal failures, compare Git builds, and document the Forge and Ghosthub integration.
+
 ## The failure
 
 A submodule in a linked Git worktree stores its metadata under `main/.git/worktrees/linked/modules/sub`.

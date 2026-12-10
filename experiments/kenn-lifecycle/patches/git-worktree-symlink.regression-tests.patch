@@ -1,0 +1,45 @@
+--- a/t/t2403-worktree-move.sh
++++ b/t/t2403-worktree-move.sh
+@@ -269,6 +269,42 @@
+ 	test_cmp expect absolute/.git &&
+ 	echo "$(pwd)/absolute/.git" >expect &&
+ 	test_cmp expect .git/worktrees/absolute/gitdir
++'
++
++test_expect_success SYMLINKS 'move and remove a worktree with a directory symlink as .git' '
++	git worktree add -b symlink-branch symlink-worktree &&
++	admin="$(pwd)/.git/worktrees/symlink-worktree" &&
++	rm symlink-worktree/.git &&
++	ln -s ../.git/worktrees/symlink-worktree symlink-worktree/.git &&
++	echo local-content >symlink-worktree/local-data &&
++	mkdir deeper &&
++	git worktree move --relative-paths symlink-worktree deeper/relocated &&
++	test_path_is_missing symlink-worktree &&
++	test -L deeper/relocated/.git &&
++	test_cmp_rev "$(git -C deeper/relocated rev-parse HEAD)" symlink-branch &&
++	echo local-content >expect &&
++	test_cmp expect deeper/relocated/local-data &&
++	git worktree move --no-relative-paths deeper/relocated symlink-worktree &&
++	test -L symlink-worktree/.git &&
++	echo /local-data >>.git/info/exclude &&
++	test_must_fail git worktree remove symlink-worktree &&
++	test_cmp expect symlink-worktree/local-data &&
++	rm symlink-worktree/local-data &&
++	git worktree remove symlink-worktree &&
++	test_path_is_missing symlink-worktree &&
++	test_path_is_missing "$admin" &&
++	git show-ref --verify refs/heads/symlink-branch
+ '
+ 
++test_expect_success SYMLINKS 'reject a .git directory symlink to the wrong Git directory' '
++	git worktree add -b wrong-branch wrong-target &&
++	rm wrong-target/.git &&
++	ln -s ../.git wrong-target/.git &&
++	test_must_fail git worktree move wrong-target should-not-exist &&
++	test_must_fail git worktree remove wrong-target &&
++	test_path_is_missing should-not-exist &&
++	test -L wrong-target/.git &&
++	test_path_is_dir .git/worktrees/wrong-target
++'
++
+ test_done
