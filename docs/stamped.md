@@ -37,3 +37,16 @@ The source build disables optional assistant, D-Bus, libmagic, Botan, BLAKE3, XX
 The snapshot supplies file-io 0.1.5, below the source's OsPath requirement of 0.2.0, and lacks tasty-tap.
 Both variants use the same fallback filename API and build flags.
 The non-OsPath path therefore is the compiled regression scope; the earlier standalone reproduction used upstream's own build configuration.
+
+## Kenn lifecycle and candidate audit
+
+The [Kenn lifecycle experiment](../experiments/kenn-lifecycle/README.md) and [upstream candidates](../experiments/kenn-lifecycle/candidates/README.md) extend the research object.
+
+| Principle | Verdict and evidence |
+| --- | --- |
+| Self-contained and tracked | Pass for source, fixtures, and candidate inputs. The [replay script](../experiments/kenn-lifecycle/candidates/replay.sh) fetches pinned public revisions and applies tracked patches. Pixi and Playwright versions are locked. Apple provides the documented Xcode and Metal prerequisites. |
+| Actionable | Pass for the native candidate tests and Forge release browser test. The Ghosthub release sidebar comparison is documented as a manual check. The review guide identifies behavior that still needs end-to-end validation. |
+| Modular | Pass. Candidate regressions use the targeted upstream test suites. The DataLad fixture and release comparisons remain in the research repository. |
+| Portable | Partial. Replay is documented for Apple Silicon macOS. Ghosthub uses Xcode 26.0.1. Cross-platform behavior has no recorded validation. |
+| Ephemeral | Pass for the replay. Generated source and builds go under ignored `results/local/`. The suites use disposable repositories, annex fixtures, and tmux state. |
+| Distributable | Pass for tracked source inputs and patches. Exact public revisions and the vendor toolchain are documented. Raw workstation logs and annex metadata stay local. |

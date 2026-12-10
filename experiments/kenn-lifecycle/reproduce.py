@@ -89,15 +89,23 @@ def main():
         if linked.exists():
             raise RuntimeError("Source still exists after move")
         verify_checkout(destination)
-        (destination / "scratch").write_text("preserve\n", encoding="utf-8")
-        git(primary, "worktree", "remove", "--", str(destination), custom=True, expect="contains modified or untracked files")
-        if (destination / "scratch").read_bytes() != b"preserve\n":
+        scratch = destination / "scratch"
+        scratch.write_bytes(b"preserve\n")
+        git(primary, "worktree", "remove", "--", str(destination), custom=True, expect="contains modified")
+        if scratch.read_bytes() != b"preserve\n":
             raise RuntimeError("Dirty removal destroyed the scratch file")
-        (destination / "scratch").unlink()
+        with (primary / ".git" / "info" / "exclude").open("a", encoding="utf-8") as excludes:
+            excludes.write("\n/scratch\n")
+        git(destination, "check-ignore", "scratch")
+        git(primary, "worktree", "remove", "--", str(destination), custom=True, expect="contains modified")
+        if scratch.read_bytes() != b"preserve\n":
+            raise RuntimeError("Removal destroyed the ignored scratch file")
+        scratch.unlink()
         git(primary, "worktree", "remove", "--", str(destination), custom=True)
         if destination.exists():
             raise RuntimeError("Checkout still exists after removal")
-        observations.update(move="passed", dirty_removal="refused", clean_removal="passed")
+        observations.update(move="passed", dirty_removal="refused",
+                            ignored_removal="refused", clean_removal="passed")
     else:
         git(primary, "worktree", "move", "--", str(linked), str(destination), custom=True, expect="is not a .git file")
         git(primary, "worktree", "remove", "--", str(linked), custom=True, expect="is not a .git file")

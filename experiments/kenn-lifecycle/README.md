@@ -142,7 +142,10 @@ Expand project disclosures without starting or attaching sessions.
 Both recorded copies showed a separate login-shell warning while locating tmux.
 The experiment leaves terminal attachment and GUI disk removal open.
 
-## Upstream candidates
+## Upstream candidates and earlier prototypes
+
+The [current review series](candidates/README.md) contains the native regression tests and replay commands for Git 2.56.1, kwt, Forge, and Ghosthub.
+The earlier prototypes below reproduce the release comparisons described on this page.
 
 - The [kwt registration patch](patches/kwt-v0.11.0-directory-symlink.prototype.patch) and [regression test](patches/kwt-v0.11.0-directory-symlink.regression-test.patch) target [kwt v0.11.0](https://github.com/kenn-io/kwt/tree/e07326dd14cbb5d4310b295bd1829a053868742c).
   They require the symlink to target the exact admin directory that links back to the checkout.
@@ -153,10 +156,8 @@ The experiment leaves terminal attachment and GUI disk removal open.
 - Git repair still needs a recovery path for interruption after either link is rewritten.
   In a simulated interruption after the directory rename, repair refused the broken relative link.
   Moving the checkout back restored access while its original backlink was intact.
-- Forge needs an in-place path update that preserves its worktree ID and session associations.
-  The first fix should verify the checkout against the original Git administrative identity and update the existing worktree ID's path without stopping or moving the session.
-  A regression should require one record, the same worktree and session IDs, and a runtime response at the new path after browser reload.
-  Include a negative case with a second checkout on the same branch in a different repository, so branch name alone cannot authorize rebinding.
+- The [Forge candidate](candidates/README.md#open-cases-for-reviewers) verifies explicit re-registration against a marker in the original Git admin directory.
+  A live browser run on the candidate remains open.
 
 The [git-annex removal report](https://git-annex.branchable.com/bugs/git_worktree_remove_fails/) describes the baseline failure.
 
